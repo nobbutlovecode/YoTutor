@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yo Tutor - Nền tảng kết nối Gia sư uy tín</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <link rel="stylesheet" href="/css/style.css">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+
+    <!-- TOPBAR & ROLE SIMULATOR -->
+    <header class="topbar">
+        <div class="topbar-content">
+            <div class="topbar-links">
+                <a href="/admin.html" style="color: #d32f2f; font-weight: bold;"><i class="fa-solid fa-shield-halved"></i> Trang Quản Trị (Admin Panel)</a>
+                <span>|</span>
+                <a href="#map-area"><i class="fa-solid fa-map-location-dot"></i> Bản đồ khu vực</a>
+                <span>|</span>
+                <a href="#how-it-works"><i class="fa-solid fa-handshake"></i> Xác nhận 2 chiều</a>
+            </div>
+            <div class="role-switcher-bar">
+                <span><i class="fa-regular fa-user"></i> Vai trò giả lập:</span>
+                <select id="role-select" class="form-control" style="width: auto; padding: 2px 8px; font-size: 12px;" onchange="switchRole(this.value)">
+                    <option value="user">Người dùng (Phụ huynh/Học viên)</option>
+                    <option value="tutor">Gia sư (Nguyễn Hoàng Minh)</option>
+                    <option value="admin">Admin (Quản trị viên)</option>
+                </select>
+                <span id="role-badge" class="role-badge">Người dùng</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- SHOPEE STYLE HEADER -->
+    <div class="main-header">
+        <div class="header-container">
+            <a href="/" class="logo-area">
+                <div class="logo-icon"><i class="fa-solid fa-graduation-cap"></i></div>
+                <div class="logo-text">
+                    <h1>Yo Tutor</h1>
+                    <span>Tìm gia sư quanh bạn</span>
+                </div>
+            </a>
+
+            <!-- SEARCH BAR -->
+            <div class="search-wrapper">
+                <input type="text" id="main-search-input" class="search-input" placeholder="Tìm gia sư môn Toán, Tiếng Anh, IELTS, Vật Lý, khu vực..." onkeyup="if(event.key === 'Enter') handleSearch()">
+                <button class="search-btn" onclick="handleSearch()"><i class="fa-solid fa-magnifying-glass"></i> Tìm kiếm</button>
+            </div>
+
+            <div class="header-actions">
+                <button class="btn-header-link btn-apply-tutor" id="btn-tutor-action" onclick="handleTutorActionClick()">
+                    <i class="fa-solid fa-chalkboard-user"></i> <span id="tutor-action-label">Đăng ký làm Gia sư</span>
+                </button>
+                <button class="btn-header-link" onclick="openTeachingConfirmationsModal()">
+                    <i class="fa-solid fa-clipboard-check"></i> Lớp học & Xác nhận
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN WRAPPER -->
+    <main class="main-wrapper">
+
+        <!-- REGION & LEAFLET MAP SECTION -->
+        <section id="map-area" class="map-section-card">
+            <div class="map-header">
+                <div class="map-header-title">
+                    <i class="fa-solid fa-earth-asia" style="color: var(--primary);"></i>
+                    <span>Bản đồ vị trí Gia sư quanh bạn (Leaflet.js)</span>
+                </div>
+                <div class="user-location-info">
+                    <span id="user-location-badge" class="user-location-tag">
+                        <i class="fa-solid fa-location-crosshairs"></i> <span id="location-text">Đang định vị GPS...</span>
+                    </span>
+                    <button class="btn-secondary" style="padding: 4px 10px; font-size: 11px; margin-left: 8px;" onclick="promptManualLocation()">
+                        <i class="fa-solid fa-pen-to-square"></i> Đổi địa bàn
+                    </button>
+                </div>
+            </div>
+            <!-- Leaflet Map Container -->
+            <div id="leaflet-map"></div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 6px; display: flex; justify-content: space-between;">
+                <span>* Chỉ các gia sư đã được Admin phê duyệt vị trí mới xuất hiện trên bản đồ. Trong thời gian chờ duyệt đổi vị trí, vị trí cũ được giữ nguyên.</span>
+                <span><i class="fa-solid fa-circle" style="color: #4f46e5;"></i> Ghim gia sư | <i class="fa-solid fa-circle" style="color: #0ea5e9;"></i> Vị trí của bạn</span>
+            </div>
+        </section>
+
+        <!-- CATALOG LAYOUT: SIDEBAR + PRODUCT GRID -->
+        <div class="catalog-layout">
+            
+            <!-- SIDEBAR FILTERS -->
+            <aside class="filter-panel">
+                <div class="filter-title">
+                    <i class="fa-solid fa-filter"></i> Bộ lọc tìm kiếm
+                </div>
+
+                <!-- Môn học -->
+                <div class="filter-group">
+                    <div class="filter-group-title">Môn nhận dạy</div>
+                    <div class="filter-chip-list">
+                        <div class="filter-chip active" onclick="setSubjectFilter('', this)">Tất cả môn học</div>
+                        <div class="filter-chip" onclick="setSubjectFilter('Toán', this)">Toán học & Luyện thi</div>
+                        <div class="filter-chip" onclick="setSubjectFilter('Tiếng Anh', this)">Tiếng Anh & IELTS</div>
+                        <div class="filter-chip" onclick="setSubjectFilter('Vật Lý', this)">Vật Lý</div>
+                        <div class="filter-chip" onclick="setSubjectFilter('Hóa Học', this)">Hóa Học</div>
+                        <div class="filter-chip" onclick="setSubjectFilter('Ngữ Văn', this)">Ngữ Văn</div>
+                    </div>
+                </div>
+
+                <!-- Hình thức dạy -->
+                <div class="filter-group">
+                    <div class="filter-group-title">Hình thức dạy</div>
+                    <div class="filter-chip-list">
+                        <label><input type="radio" name="teaching_format" value="all" checked onchange="setFormatFilter('all')"> Tất cả</label>
+                        <label><input type="radio" name="teaching_format" value="online" onchange="setFormatFilter('online')"> Dạy Online</label>
+                        <label><input type="radio" name="teaching_format" value="offline" onchange="setFormatFilter('offline')"> Dạy Trực tiếp (Offline)</label>
+                        <label><input type="radio" name="teaching_format" value="both" onchange="setFormatFilter('both')"> Cả Online & Offline</label>
+                    </div>
+                </div>
+
+                <!-- Khoảng giá -->
+                <div class="filter-group">
+                    <div class="filter-group-title">Học phí tối đa (VNĐ/giờ)</div>
+                    <input type="range" id="price-range" min="100000" max="600000" step="50000" value="600000" style="width: 100%;" oninput="updatePriceLabel(this.value)">
+                    <div style="font-size: 12px; color: var(--primary); font-weight: bold; margin-top: 4px;" id="price-display">Tất cả mức giá</div>
+                </div>
+
+                <button class="btn-secondary" style="width: 100%; font-size: 12px;" onclick="resetFilters()">
+                    <i class="fa-solid fa-rotate-left"></i> Đặt lại bộ lọc
+                </button>
+            </aside>
+
+            <!-- PRODUCT (TUTOR) LISTINGS -->
+            <section class="catalog-content">
+                <!-- TOOLBAR -->
+                <div class="catalog-toolbar">
+                    <div class="sort-options">
+                        <span>Sắp xếp theo:</span>
+                        <button class="sort-btn active" onclick="setSort('popular', this)">Phổ biến</button>
+                        <button class="sort-btn" onclick="setSort('students', this)">Học viên nhiều nhất</button>
+                        <button class="sort-btn" onclick="setSort('rating', this)">Đánh giá cao</button>
+                        <button class="sort-btn" onclick="setSort('price_asc', this)">Giá thấp đến cao</button>
+                    </div>
+                    <div id="results-count" style="color: #666;">Hiển thị 3 gia sư</div>
+                </div>
+
+                <!-- TUTOR GRID -->
+                <div id="tutor-grid" class="tutor-grid">
+                    <!-- Cards will be dynamically rendered here -->
+                </div>
+            </section>
+        </div>
+
+    </main>
+
+    <!-- ============================================================= -->
+    <!-- SHOPEE CHAT DOCK (FLOATING BOTTOM RIGHT) -->
+    <!-- ============================================================= -->
+    <div id="shopee-chat-dock" class="shopee-chat-dock minimized">
+        <div class="chat-dock-header" onclick="toggleChatDock()">
+            <div class="chat-tutor-info">
+                <img id="chat-header-avatar" src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&h=100" class="chat-tutor-avatar" alt="Avatar">
+                <div>
+                    <strong id="chat-header-name">Yo Tutor Chat</strong>
+                    <div id="chat-header-sub" style="font-size: 10px; opacity: 0.9;">Nhấn để mở chat</div>
+                </div>
+            </div>
+            <div class="chat-controls">
+                <button class="chat-ctrl-btn" title="Thu nhỏ / Mở rộng"><i id="chat-toggle-icon" class="fa-solid fa-chevron-up"></i></button>
+            </div>
+        </div>
+
+        <!-- BANNER TIN ĐĂNG TÓM TẮT TRÊN CÙNG HỘP CHAT -->
+        <div id="chat-listing-banner" class="chat-listing-banner">
+            <i class="fa-solid fa-book-open" style="color: var(--primary);"></i>
+            <div class="chat-listing-title" id="chat-banner-title">Luyện thi Toán THPT Quốc Gia</div>
+            <div class="chat-listing-price" id="chat-banner-price">250.000 đ/h</div>
+        </div>
+
+        <!-- CẢNH BÁO KHI GIA SƯ ĐANG CHỜ DUYỆT TỪ BỎ (CHẾ ĐỘ CHỈ ĐỌC) -->
+        <div id="chat-warning-banner" class="chat-warning-banner" style="display: none;">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span>Gia sư đang chờ duyệt từ bỏ vai trò. Đoạn chat đang ở <strong>chế độ chỉ đọc</strong>.</span>
+        </div>
+
+        <!-- THÔNG BÁO KHI GIA SƯ ĐÃ TỪ BỎ (BỊ ẨN HOÀN TOÀN) -->
+        <div id="chat-retired-notice" class="chat-retired-notice" style="display: none;">
+            <i class="fa-solid fa-circle-xmark fa-2x" style="margin-bottom: 8px;"></i>
+            <div>Gia sư không tồn tại hoặc đã ngừng hoạt động trên hệ thống.</div>
+        </div>
+
+        <!-- MESSAGES LIST -->
+        <div id="chat-messages" class="chat-body-messages">
+            <!-- Messages bubbles rendered here -->
+        </div>
+
+        <!-- CHAT INPUT BAR -->
+        <div class="chat-input-bar">
+            <input type="text" id="chat-input-text" class="chat-input" placeholder="Nhập tin nhắn..." onkeyup="if(event.key === 'Enter') sendChatMessage()">
+            <button id="chat-send-btn" class="chat-send-btn" onclick="sendChatMessage()"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+    </div>
+
+    <!-- ============================================================= -->
+    <!-- MODAL BẮT BUỘC NHẬP TỈNH/THÀNH - QUẬN/HUYỆN KHI TỪ CHỐI GPS -->
+    <!-- ============================================================= -->
+    <div id="mandatory-gps-modal" class="mandatory-gps-backdrop">
+        <div class="mandatory-gps-card">
+            <i class="fa-solid fa-location-dot fa-3x" style="color: var(--primary); margin-bottom: 12px;"></i>
+            <h3>Xác định khu vực tìm gia sư</h3>
+            <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 16px;">
+                Bạn chưa cấp quyền GPS trên trình duyệt. Để hiển thị chính xác các gia sư xung quanh bạn trên bản đồ, vui lòng chọn Tỉnh/Thành phố và Quận/Huyện của bạn.
+            </p>
+            <div class="form-group" style="text-align: left;">
+                <label class="form-label">Tỉnh / Thành phố:</label>
+                <select id="gps-province-select" class="form-control" onchange="loadDistrictsForManualSelect(this.value)">
+                    <option value="Hà Nội">Hà Nội</option>
+                    <option value="Hồ Chí Minh">TP. Hồ Chí Minh</option>
+                    <option value="Đà Nẵng">Đà Nẵng</option>
+                </select>
+            </div>
+            <div class="form-group" style="text-align: left;">
+                <label class="form-label">Quận / Huyện:</label>
+                <select id="gps-district-select" class="form-control">
+                    <option value="Cầu Giấy">Cầu Giấy</option>
+                    <option value="Ba Đình">Ba Đình</option>
+                    <option value="Đống Đa">Đống Đa</option>
+                    <option value="Hai Bà Trưng">Hai Bà Trưng</option>
+                    <option value="Tây Hồ">Tây Hồ</option>
+                    <option value="Thanh Xuân">Thanh Xuân</option>
+                </select>
+            </div>
+            <button class="btn-primary" style="width: 100%; margin-top: 10px;" onclick="confirmManualLocation()">
+                <i class="fa-solid fa-check"></i> Xác nhận & Tải bản đồ
+            </button>
+        </div>
+    </div>
+
+    <!-- ============================================================= -->
+    <!-- MODAL ĐĂNG KÝ GIA SƯ (FORM ĐA MỤC & CHECKLIST KHÓA 24H) -->
+    <!-- ============================================================= -->
+    <div id="apply-tutor-modal" class="modal-overlay">
+        <div class="modal-box">
+            <button class="modal-close-btn" onclick="closeApplyModal()">&times;</button>
+            <h2 class="modal-title"><i class="fa-solid fa-user-graduate" style="color: var(--primary);"></i> Đăng ký trở thành Gia sư</h2>
+
+            <!-- KHUNG THÔNG BÁO KHÓA 24H NẾU ĐÃ BỊ TỪ CHỐI TRƯỚC ĐÓ -->
+            <div id="cooldown-lock-alert" class="alert-box alert-danger" style="display: none;">
+                <i class="fa-solid fa-clock-rotate-left fa-2x"></i>
+                <div>
+                    <strong>Tài khoản bị khóa quyền nộp lại hồ sơ trong 24 giờ!</strong>
+                    <div id="cooldown-countdown" style="margin-top: 4px; font-weight: 600;"></div>
+                    <div style="margin-top: 6px;">Các tiêu chí Admin đã tích chọn chưa đạt/thiếu:</div>
+                    <ul id="cooldown-reasons-list" class="checklist-view"></ul>
+                    <div id="cooldown-note" style="margin-top: 4px; font-style: italic;"></div>
+                </div>
+            </div>
+
+            <form id="apply-tutor-form" onsubmit="submitTutorApplication(event)">
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Họ và tên (*):</label>
+                        <input type="text" id="app-fullname" class="form-control" required placeholder="Nguyễn Văn A">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Số điện thoại (*):</label>
+                        <input type="text" id="app-phone" class="form-control" required placeholder="0901234567">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Tiêu đề tin đăng hiển thị (*):</label>
+                    <input type="text" id="app-headline" class="form-control" required placeholder="Ví dụ: Thủ khoa ĐH Bách Khoa - Luyện thi Toán 10, 11, 12">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Trình độ học vấn & Trường đào tạo (*):</label>
+                    <input type="text" id="app-education" class="form-control" required placeholder="Cử nhân Sư phạm / ĐH Bách Khoa...">
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Số năm kinh nghiệm dạy:</label>
+                        <input type="number" id="app-experience" class="form-control" value="2" min="0">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Số CCCD / CMND (*):</label>
+                        <input type="text" id="app-idcard" class="form-control" required placeholder="00120000xxxx">
+                    </div>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Hình thức nhận dạy (*):</label>
+                        <select id="app-format" class="form-control">
+                            <option value="both">Cả Online & Offline</option>
+                            <option value="online">Chỉ Online</option>
+                            <option value="offline">Chỉ Offline (Trực tiếp)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Mức học phí (VNĐ/giờ) (*):</label>
+                        <input type="number" id="app-rate" class="form-control" required value="200000" step="10000">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Các môn nhận dạy (cách nhau bằng dấu phẩy) (*):</label>
+                    <input type="text" id="app-subjects" class="form-control" required placeholder="Toán THPT, Luyện thi 9 lên 10, Toán tư duy">
+                </div>
+
+                <!-- TỌA ĐỘ VÀ VỊ TRÍ GIA SƯ -->
+                <div style="background: #f8f8f8; padding: 12px; border-radius: 4px; margin-bottom: 14px; border: 1px dashed #ccc;">
+                    <label class="form-label"><i class="fa-solid fa-map-pin" style="color: var(--primary);"></i> Vị trí khai báo trên bản đồ (*chờ Admin duyệt):</label>
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label class="form-label" style="font-size: 11px;">Tỉnh / Thành phố:</label>
+                            <input type="text" id="app-province" class="form-control" value="Hà Nội" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" style="font-size: 11px;">Quận / Huyện:</label>
+                            <input type="text" id="app-district" class="form-control" value="Cầu Giấy" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" style="font-size: 11px;">Địa chỉ chi tiết (Số nhà, đường):</label>
+                        <input type="text" id="app-detail" class="form-control" placeholder="Số 144 Xuân Thủy" required>
+                    </div>
+                    <div class="form-grid-2">
+                        <div>
+                            <span style="font-size: 11px; color: #666;">Vĩ độ (Lat):</span>
+                            <input type="text" id="app-lat" class="form-control" value="21.036667" readonly>
+                        </div>
+                        <div>
+                            <span style="font-size: 11px; color: #666;">Kinh độ (Lng):</span>
+                            <input type="text" id="app-lng" class="form-control" value="105.783333" readonly>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Mô tả bản thân & Phương pháp giảng dạy:</label>
+                    <textarea id="app-bio" class="form-control" rows="3" placeholder="Giới thiệu kinh nghiệm, phương pháp truyền đạt và cam kết kết quả học sinh..."></textarea>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+                    <button type="button" class="btn-secondary" onclick="closeApplyModal()">Đóng</button>
+                    <button type="submit" id="btn-submit-app" class="btn-primary">Gửi hồ sơ duyệt</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ============================================================= -->
+    <!-- MODAL GIA SƯ: YÊU CẦU ĐỔI VỊ TRÍ & TỪ BỎ VAI TRÒ GIA SƯ -->
+    <!-- ============================================================= -->
+    <div id="tutor-management-modal" class="modal-overlay">
+        <div class="modal-box">
+            <button class="modal-close-btn" onclick="closeTutorManagementModal()">&times;</button>
+            <h2 class="modal-title"><i class="fa-solid fa-gear" style="color: var(--primary);"></i> Quản lý vai trò Gia sư</h2>
+            
+            <div style="display: flex; gap: 10px; border-bottom: 1px solid #eee; margin-bottom: 16px;">
+                <button class="sort-btn active" id="tab-loc-btn" onclick="switchTutorTab('location')">Yêu cầu đổi vị trí</button>
+                <button class="sort-btn" id="tab-sur-btn" onclick="switchTutorTab('surrender')">Từ bỏ làm gia sư</button>
+            </div>
+
+            <!-- TAB 1: ĐỔI VỊ TRÍ -->
+            <div id="tutor-tab-location">
+                <p style="font-size: 13px; color: #666; margin-bottom: 14px;">
+                    * Lưu ý: Trong thời gian chờ Admin phê duyệt vị trí mới, bản đồ vẫn hiển thị vị trí cũ của bạn.
+                </p>
+                <form id="loc-change-form" onsubmit="submitLocationChange(event)">
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label class="form-label">Tỉnh / Thành phố mới:</label>
+                            <input type="text" id="new-province" class="form-control" value="Hà Nội" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Quận / Huyện mới:</label>
+                            <input type="text" id="new-district" class="form-control" value="Đống Đa" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Địa chỉ chi tiết mới:</label>
+                        <input type="text" id="new-detail" class="form-control" value="Số 88 Chùa Láng" required>
+                    </div>
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label class="form-label">Tọa độ Vĩ độ mới (Lat):</label>
+                            <input type="text" id="new-lat" class="form-control" value="21.028511" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Tọa độ Kinh độ mới (Lng):</label>
+                            <input type="text" id="new-lng" class="form-control" value="105.804817" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-primary" style="width: 100%;"><i class="fa-solid fa-paper-plane"></i> Gửi yêu cầu đổi vị trí chờ duyệt</button>
+                </form>
+            </div>
+
+            <!-- TAB 2: TỪ BỎ VAI TRÒ GIA SƯ -->
+            <div id="tutor-tab-surrender" style="display: none;">
+                <div class="alert-box alert-warning">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <div>
+                        <strong>Quy tắc khi gửi yêu cầu từ bỏ vai trò gia sư:</strong>
+                        <ul style="margin-left: 16px; margin-top: 4px; font-size: 12px;">
+                            <li>Trong lúc chờ Admin duyệt: Tin đăng vẫn hiển thị bình thường, đoạn chat với học viên chuyển sang chế độ <strong>CHỈ ĐỌC</strong>.</li>
+                            <li>Sau khi Admin duyệt: Hệ thống ẩn toàn bộ tin đăng của bạn, giữ lại lịch sử cũ, đoạn chat bị ẩn và hiển thị "Gia sư không tồn tại". Tài khoản của bạn quay lại làm Người dùng.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <form id="surrender-form" onsubmit="submitSurrenderRole(event)">
+                    <div class="form-group">
+                        <label class="form-label">Lý do từ bỏ vai trò (*):</label>
+                        <textarea id="surrender-reason" class="form-control" rows="4" required placeholder="Ví dụ: Tôi bận công tác nên tạm dừng nhận dạy, muốn quay lại làm tài khoản người dùng bình thường..."></textarea>
+                    </div>
+                    <button type="submit" class="btn-primary" style="background: #d32f2f; width: 100%;">
+                        <i class="fa-solid fa-user-xmark"></i> Xác nhận gửi yêu cầu từ bỏ vai trò
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================= -->
+    <!-- MODAL XEM CHI TIẾT GIA SƯ & ĐĂNG KÝ HỌC KÈM -->
+    <!-- ============================================================= -->
+    <div id="tutor-detail-modal" class="modal-overlay">
+        <div class="modal-box">
+            <button class="modal-close-btn" onclick="closeTutorDetailModal()">&times;</button>
+            <div id="tutor-detail-content">
+                <!-- Loaded dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================= -->
+    <!-- MODAL QUẢN LÝ LỚP HỌC & XÁC NHẬN 2 CHIỀU -->
+    <!-- ============================================================= -->
+    <div id="confirmations-modal" class="modal-overlay">
+        <div class="modal-box">
+            <button class="modal-close-btn" onclick="closeTeachingConfirmationsModal()">&times;</button>
+            <h2 class="modal-title"><i class="fa-solid fa-handshake" style="color: var(--primary);"></i> Xác nhận dạy & học 2 chiều</h2>
+            <p style="font-size: 13px; color: #666; margin-bottom: 16px;">
+                * Cơ chế Shopee uy tín: Chỉ số <strong>"Số học viên hiện đang kèm/dạy"</strong> của gia sư chỉ tự động tăng khi cả Học viên bấm xác nhận VÀ Gia sư bấm chấp nhận dạy!
+            </p>
+            <div id="confirmations-list">
+                <!-- Rendered dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/js/app.js"></script>
+    <script src="/js/chat.js"></script>
+</body>
+</html>
